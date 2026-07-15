@@ -1,18 +1,30 @@
 import { env } from "env";
 import { HandlerContext } from "$fresh/server.ts";
-import { getBearerToken } from "../../../helpers/twitterApiWrapper/getBearerToken.ts";
-import { getUser } from "../../../helpers/twitterApiWrapper/getUser.ts";
-
-const { access_token } = await getBearerToken(env.apiKey, env.apiSecretKey);
+import { createTimelineService, twitterCredentials } from "@shared/mod.ts";
 
 export const handler = async (
-  _req: Request,
-  _ctx: HandlerContext
+  req: Request,
+  ctx: HandlerContext,
 ): Promise<Response> => {
-  const { username } = _ctx.params;
-  const currentUser = await getUser(username, access_token);
-  const header = new Headers();
-  header.set("Content-Type", "application/json");
+  const { username } = ctx.params;
+  const url = new URL(req.url);
+  const maxFollowing = parseInt(url.searchParams.get("maxFollowing") ?? "10", 10);
+  const maxLikesPerUser = parseInt(url.searchParams.get("maxLikesPerUser") ?? "5", 10);
 
-  return new Response(JSON.stringify(currentUser), { headers: header });
+  try {
+    const service = createTimelineService(
+      twitterCredentials(env.apiKey, env.apiSecretKey, env.twitterApiBaseUrl),
+      {
+        maxFollowing: Math.min(Math.max(maxFollowing, 1), 50),
+        maxLikesPerUser: Math.min(Math.max(maxLikesPerUser, 1), 100),
+        delayMs: 2000,
+      },
+    );
+
+    const result = await service.buildTimeline(username);
+    return Response.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to fetch timeline.";
+    return Response.json({ error: message }, { status: 400 });
+  }
 };

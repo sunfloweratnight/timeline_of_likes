@@ -9,6 +9,7 @@
     "twind": "https://esm.sh/twind@0.16.17",
     "twind/": "https://esm.sh/twind@0.16.17/",
     "config": "https://deno.land/x/dotenv@v1.0.1/mod.ts",
-    "env":"./environment.ts"
+    "env": "./environment.ts",
+    "@shared/": "../shared/"
   }
 }

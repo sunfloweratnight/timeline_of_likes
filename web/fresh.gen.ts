@@ -4,14 +4,22 @@
 
 import config from "./deno.json" assert { type: "json" };
 import * as $0 from "./routes/api/followersLikedTweets/[username].ts";
-import * as $1 from "./routes/index.tsx";
+import * as $1 from "./routes/api/timeline/search.ts";
+import * as $2 from "./routes/api/timeline/search/[jobId].ts";
+import * as $3 from "./routes/index.tsx";
+
+import * as $$0 from "./islands/SearchTimeline.tsx";
 
 const manifest = {
+  islands: {
+    "./islands/SearchTimeline.tsx": $$0,
+  },
   routes: {
     "./routes/api/followersLikedTweets/[username].ts": $0,
-    "./routes/index.tsx": $1,
+    "./routes/api/timeline/search.ts": $1,
+    "./routes/api/timeline/search/[jobId].ts": $2,
+    "./routes/index.tsx": $3,
   },
-  islands: {},
   baseUrl: import.meta.url,
   config,
 };

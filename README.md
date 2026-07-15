@@ -1,37 +1,50 @@
 # Timeline of Likes
 
-A tool for exploring what the people someone follows on Twitter are liking.
-Built with two Deno runtimes — a REST API (Oak) and an SSR web frontend (Fresh).
+A Deno portfolio project that explores what the people someone follows on Twitter are liking. Demonstrates shared domain logic across two runtimes — an Oak REST API and a Fresh SSR web app with interactive islands.
+
+> **Note:** The X (Twitter) API no longer offers a meaningful free tier for new developers (as of 2026). This repo is intended as an architecture and code-quality showcase; live API access requires paid credentials.
 
 ## Architecture
 
 ```
 timeline_of_likes/
+├── shared/       # Shared domain logic (used by both api/ and web/)
+│   ├── types.ts              # TimelineEntry, TimelineResult, etc.
+│   ├── twitter/              # Unified Twitter API client
+│   ├── services/             # TimelineService orchestration
+│   └── jobs/                 # In-memory job store for async search
+│
 ├── api/          # Deno + Oak REST API server
-│   ├── server.ts              # Entry point
-│   ├── deps.ts                # Centralized URL imports
-│   ├── routes/                # Route handlers
-│   ├── services/              # Twitter API v2 wrappers
-│   ├── middlewares/           # Logger middleware
-│   └── models/                # Data models
+│   ├── server.ts
+│   ├── routes/
+│   └── services/             # Thin wrappers over shared/
 │
 └── web/          # Deno + Fresh SSR web app
-    ├── main.ts                # Fresh server entry
     ├── routes/
-    │   ├── index.tsx           # Home page (search form + results)
-    │   └── api/                # API routes
-    ├── helpers/               # Twitter API wrappers
-    ├── components/            # Shared components
-    ├── islands/               # Client-side interactive islands
-    └── models/                # TypeScript interfaces
+    │   ├── index.tsx           # Home page
+    │   └── api/                # JSON API routes
+    ├── islands/               # Client-side interactive search
+    └── components/            # TweetCard, ProgressBar
 ```
 
 ## What it does
 
 1. Enter a Twitter username in the web UI
-2. The app looks up who that user follows
+2. The app looks up who that user **follows**
 3. For each follow, it fetches their recently liked tweets
-4. Results are displayed as tweet links
+4. Results are **deduplicated**, **sorted newest-first**, and show **who liked each tweet**
+5. Rich tweet cards display text, author, avatar, and timestamps
+
+## Features
+
+- **Chronological timeline** — tweets sorted by like date (newest first)
+- **Rich tweet cards** — text, author name, avatar, relative timestamps
+- **"Liked by" attribution** — see which of the user's follows liked each tweet
+- **Deduplication** — same tweet liked by multiple follows appears once with all likers
+- **Configurable limits** — adjust max follows and likes per follow in the UI
+- **Progress UI** — live progress bar while fetching (non-blocking async search)
+- **Rate-limit awareness** — surfaces low remaining quota warnings
+- **Skipped account reporting** — shows which follows had private/unavailable likes
 
 ## Quick Start
 
@@ -49,9 +62,8 @@ cp api/.env.example api/.env
 cp web/.env.example web/.env
 ```
 
-Edit both `.env` files with your Twitter API keys. You need:
-- API Key & Secret (from the Twitter Developer Portal)
-- Bearer Token (generated from the same portal)
+Edit both `.env` files with your Twitter API keys:
+- `API_KEY` and `API_KEY_SECRET` (from the Twitter Developer Portal)
 
 2. Start the Fresh web app:
 
@@ -69,36 +81,38 @@ cd api
 deno run --allow-net --allow-read --allow-env server.ts
 ```
 
-The API will be available at `http://localhost:8000`.
-
 ## API Endpoints
 
 ### `api/` (Oak server)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/followersLikedTweets/:username` | Get liked tweets from a user's follows |
+| GET | `/followersLikedTweets/:username` | Full timeline for a user's follows' likes |
+
+Query params: `maxFollowing` (default 10), `maxLikesPerUser` (default 5), or legacy `max` for both.
+
+Response: `TimelineResult` JSON with `entries`, `skippedAccounts`, `rateLimit`.
 
 ### `web/` (Fresh server)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/` | Home page with search form |
-| POST | `/` | Submit search, returns results |
-| GET | `/api/followersLikedTweets/:username` | Get user info (API endpoint) |
+| GET | `/` | Home page with interactive search |
+| POST | `/api/timeline/search` | Start async timeline search (returns `jobId`) |
+| GET | `/api/timeline/search/:jobId` | Poll search progress and results |
+| GET | `/api/followersLikedTweets/:username` | Full timeline JSON (sync) |
 
 ## Limitations
 
-- Twitter API v2 Basic access tier limits the number of requests
-- Followers with private likes will not appear in results
-- Rate limits: ~15 requests per 15-minute window on the free tier
-- This project was built when Twitter API v2 was more permissive; some
-  endpoints may now require Elevated or higher access
+- X (Twitter) API requires paid credentials for new developer accounts (2026)
+- Follows with private likes are skipped and listed in `skippedAccounts`
+- Rate limits: sequential delays between API calls (2s web, 5s API)
+- In-memory job store — jobs expire after 30 minutes
 
 ## Tech Stack
 
 - **Runtime**: Deno
-- **API server**: Oak (Express-like middleware framework)
-- **SSR frontend**: Fresh (Preact + file-based routing + islands architecture)
-- **Styling**: Twind (Tailwind-in-JS for Fresh)
+- **API server**: Oak
+- **SSR frontend**: Fresh (Preact + islands)
+- **Styling**: Twind
 - **External API**: Twitter API v2
